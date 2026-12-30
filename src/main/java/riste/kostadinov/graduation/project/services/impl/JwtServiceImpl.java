@@ -1,6 +1,7 @@
 package riste.kostadinov.graduation.project.services.impl;
 
 import riste.kostadinov.graduation.project.configuration.JwtProperties;
+import riste.kostadinov.graduation.project.domains.User;
 import riste.kostadinov.graduation.project.services.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -10,7 +11,6 @@ import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import java.io.FileNotFoundException;
@@ -22,9 +22,6 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.time.Instant;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Function;
 
 @Service
 @Slf4j
@@ -68,58 +65,27 @@ public class JwtServiceImpl implements JwtService {
     }
 
     @Override
-    public String extractUsername(String token) {
-        return extractClaim(token, Claims::getSubject);
-    }
-
-    @Override
-    public String generateToken(UserDetails details) {
-        return generateToken(new HashMap<>(), details);
-    }
-
-    @Override
-    public boolean isTokenValid(String token, UserDetails details) {
-        final String username = extractUsername(token);
-        return (username.equals(details.getUsername()) && !isTokenExpired(token));
-    }
-
-    public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
+    public Long extractUserId(String token) {
         try {
-            long expirationMills = jwtProperties.getExpiration();
-            if (expirationMills <= 0) {
-                throw new IllegalArgumentException("Expiration time must be greater than 0");
-            }
-
-            log.debug("Generating token for user: {}, expiration: {}", userDetails.getUsername(), expirationMills);
-
-            return Jwts.builder()
-                    .claims(extraClaims)
-                    .subject(userDetails.getUsername())
-                    .issuedAt(new Date(System.currentTimeMillis()))
-                    .expiration(Date.from(Instant.now().plusMillis(expirationMills)))
-                    .signWith(privateKey)
-                    .compact();
-        } catch (Exception e) {
-            log.error("Error generating JWT token: {}", e.getMessage(), e);
-            throw new JwtException("Error while generating token");
+            return Long.valueOf(extractAllClaims(token).getSubject());
+        } catch (NumberFormatException e) {
+            // Tokens issued before accounts were merged carry a username instead of an id.
+            throw new JwtException("Token subject is not a user id");
         }
     }
 
-
-    private <T> T extractClaim(String token, Function<Claims, T> claimsResolver){
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
+    @Override
+    public String generateToken(User user) {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .subject(user.getId().toString())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusMillis(jwtProperties.getExpiration())))
+                .signWith(privateKey)
+                .compact();
     }
 
     private Claims extractAllClaims(String token){
         return Jwts.parser().verifyWith(publicKey).build().parseSignedClaims(token).getPayload();
-    }
-
-    private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
-
-    private Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
     }
 }

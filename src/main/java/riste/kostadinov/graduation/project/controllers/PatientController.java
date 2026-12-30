@@ -1,6 +1,6 @@
 package riste.kostadinov.graduation.project.controllers;
 
-import riste.kostadinov.graduation.project.domains.Patient;
+import riste.kostadinov.graduation.project.domains.dtos.PatientDetailsDTO;
 import riste.kostadinov.graduation.project.domains.dtos.PatientDTO;
 import riste.kostadinov.graduation.project.domains.dtos.PatientRequest;
 import riste.kostadinov.graduation.project.services.PatientService;
@@ -19,8 +19,8 @@ public class PatientController {
     private final PatientService patientService;
 
     @PostMapping()
-    public ResponseEntity<Patient> createPatient(@RequestBody PatientRequest request) {
-        return new ResponseEntity<>(patientService.save(request), HttpStatus.OK);
+    public ResponseEntity<PatientDetailsDTO> createPatient(@RequestBody PatientRequest request) {
+        return ResponseEntity.ok(PatientDetailsDTO.from(patientService.save(request)));
     }
     @GetMapping()
     public ResponseEntity<List<PatientDTO>> getAllPatients() {
@@ -33,24 +33,13 @@ public class PatientController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Patient> getPatient(@PathVariable Long id) {
-        try {
-            Patient patient = patientService.findById(id);
-            return new ResponseEntity<>(patient, HttpStatus.OK);
-        }catch (NoSuchElementException e){
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
+    public ResponseEntity<PatientDetailsDTO> getPatient(@PathVariable Long id) {
+        return ResponseEntity.ok(PatientDetailsDTO.from(patientService.findById(id)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Patient> updatePatient(@PathVariable Long id, @RequestBody PatientRequest patientRequest) {
-        try {
-            Patient patient = patientService.findById(id);
-            this.patientService.edit(id, patientRequest);
-            return new ResponseEntity<>(patient, HttpStatus.OK);
-        }catch (NoSuchElementException e){
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
+    public ResponseEntity<PatientDetailsDTO> updatePatient(@PathVariable Long id, @RequestBody PatientRequest patientRequest) {
+        return ResponseEntity.ok(PatientDetailsDTO.from(patientService.edit(id, patientRequest)));
     }
 
     @DeleteMapping("/{id}")

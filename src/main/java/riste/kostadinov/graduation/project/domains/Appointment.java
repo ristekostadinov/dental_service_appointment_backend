@@ -25,7 +25,7 @@ public class Appointment {
     private OffsetDateTime toDateTime;
 
     @ManyToOne
-    private Patient patient;
+    private User patient;
 
     @ManyToOne
     private Resource resource;

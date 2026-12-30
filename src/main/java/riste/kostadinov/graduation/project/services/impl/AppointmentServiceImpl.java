@@ -1,9 +1,12 @@
 package riste.kostadinov.graduation.project.services.impl;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import riste.kostadinov.graduation.project.domains.Appointment;
-import riste.kostadinov.graduation.project.domains.Patient;
+import riste.kostadinov.graduation.project.domains.RoleName;
+import riste.kostadinov.graduation.project.domains.User;
+import riste.kostadinov.graduation.project.domains.dtos.AppointmentDetailsDTO;
+import org.springframework.security.access.AccessDeniedException;
 import riste.kostadinov.graduation.project.domains.DentalService;
 import riste.kostadinov.graduation.project.domains.Resource;
 import riste.kostadinov.graduation.project.domains.dtos.AppointmentDTO;
@@ -35,10 +38,11 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     @Override
     @Transactional
-    public Appointment save(AppointmentRequest request) {
+    public AppointmentDetailsDTO save(AppointmentRequest request, User actor) {
+        requireAccessToClinic(request.resourceId(), actor);
         Appointment appointment = new Appointment();
         DentalService dentalService = this.dentalServiceManager.findById(request.dentalServiceId());
-        Patient patient = this.patientService.findByEmail(request.patientEmail());
+        User patient = this.patientService.findByEmail(request.patientEmail());
         Resource resource = this.resourceService.findById(request.resourceId());
 
 
@@ -49,7 +53,15 @@ public class AppointmentServiceImpl implements AppointmentService {
         appointment.setFromDateTime(request.fromDateTime());
         appointment.setToDateTime(request.toDateTime());
 
-        return this.repository.save(appointment);
+        return AppointmentDetailsDTO.from(this.repository.save(appointment));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AppointmentDetailsDTO> findAll(User actor) {
+        return this.repository.findAllByClinic(clinicLimit(actor)).stream()
+                .map(AppointmentDetailsDTO::from)
+                .toList();
     }
 
     @Override
@@ -74,17 +86,37 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     @Override
-    public Appointment cancel(Long id) {
-        Appointment appointment = this.repository.findById(id).orElseThrow(() ->  new AppointmentNotFoundException("Appointment with id " + id + " not found"));
+    @Transactional
+    public AppointmentDetailsDTO cancel(Long id, User actor) {
+        Appointment appointment = this.findById(id);
+        requireAccessToClinic(appointment.getResource() == null ? null : appointment.getResource().getId(), actor);
         appointment.setStatus(AppointmentStatus.CANCELLED);
-        return this.repository.save(appointment);
+        return AppointmentDetailsDTO.from(this.repository.save(appointment));
     }
 
     @Override
-    public List<PatientAppointmentDTO> getBookedAppointmentsByPatient(String email) {
-        return this.repository.getBookedAppointmentsByPatient(email)
+    public List<PatientAppointmentDTO> getBookedAppointmentsByPatient(String email, User actor) {
+        return this.repository.getBookedAppointmentsByPatient(User.normalizeEmail(email), clinicLimit(actor))
                 .stream()
                 .map(PatientAppointmentProjection::toDTO)
                 .toList();
+    }
+
+    /** The only clinic the actor may see, or null if they may see all of them. */
+    private static Long clinicLimit(User actor) {
+        if (actor.isPlatformAdmin()) {
+            return null;
+        }
+        if (!actor.hasRole(RoleName.CLINIC_STAFF) || actor.getClinic() == null) {
+            throw new AccessDeniedException("Your account is not linked to a clinic");
+        }
+        return actor.getClinic().getId();
+    }
+
+    private static void requireAccessToClinic(Long clinicId, User actor) {
+        Long limit = clinicLimit(actor);
+        if (limit != null && !limit.equals(clinicId)) {
+            throw new AccessDeniedException("This appointment belongs to another clinic");
+        }
     }
 }

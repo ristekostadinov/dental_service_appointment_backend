@@ -36,9 +36,19 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     FROM Appointment a
     WHERE a.patient.email = :email
       AND a.status = 'BOOKED'
+      AND (:clinicId IS NULL OR a.resource.id = :clinicId)
     """)
-    List<PatientAppointmentProjection> getBookedAppointmentsByPatient(@Param("email") String email);
+    List<PatientAppointmentProjection> getBookedAppointmentsByPatient(@Param("email") String email,
+                                                                      @Param("clinicId") Long clinicId);
 
+    /** Every clinic's appointments when clinicId is null. */
+    @Query("""
+    SELECT a FROM Appointment a
+    LEFT JOIN FETCH a.patient LEFT JOIN FETCH a.resource LEFT JOIN FETCH a.dentalService
+    WHERE :clinicId IS NULL OR a.resource.id = :clinicId
+    ORDER BY a.fromDateTime
+    """)
+    List<Appointment> findAllByClinic(@Param("clinicId") Long clinicId);
 
 
 }
