@@ -76,12 +76,12 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(patientRequest.email(), patientRequest.password())
         );
-        var user = userService.findByEmail(patientRequest.email());
-        var jwt = jwtService.generateToken(user);
+        var patient = patientService.findByEmail(patientRequest.email());
+        var jwt = jwtService.generateToken(patient);
         return new PatientAuthResponse(
                 jwt,
-                user.getUsername(),
-                user.getEmail());
+                patient.getUsername(),
+                patient.getEmail());
     }
 
     @Override
