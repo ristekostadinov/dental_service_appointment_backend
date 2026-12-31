@@ -6,6 +6,7 @@ import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
 
 import java.util.*;
 
@@ -54,8 +55,8 @@ public class User implements UserDetails {
     @JoinColumn(name = "clinic_id")
     private Resource clinic;
 
-    public boolean hasRole(String name) {
-        return roles.stream().anyMatch(role -> role.getName().equals(name));
+    public boolean hasRole(RoleName name) {
+        return roles.stream().anyMatch(role -> role.getName() == name);
     }
 
     /** SUPER_ADMIN or ADMIN. */
@@ -71,7 +72,7 @@ public class User implements UserDetails {
     public Collection<? extends GrantedAuthority> getAuthorities() {
         List<GrantedAuthority> authorities = new ArrayList<>();
         for(Role role : roles) {
-            authorities.add(new SimpleGrantedAuthority(role.getName()));
+            authorities.add(new SimpleGrantedAuthority(role.getAuthority()));
         }
         return authorities;
     }

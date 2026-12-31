@@ -1,5 +1,5 @@
 package riste.kostadinov.graduation.project.configuration;
-import riste.kostadinov.graduation.project.domains.RoleName;
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
@@ -23,6 +23,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -30,8 +31,8 @@ import java.util.List;
 @AllArgsConstructor
 public class WebSecurityConfig {
 
-    private static final String[] ADMINS = {RoleName.SUPER_ADMIN, RoleName.ADMIN};
-    private static final String[] STAFF = {RoleName.SUPER_ADMIN, RoleName.ADMIN, RoleName.CLINIC_STAFF};
+    private static final String[] ADMINS = authorities(RoleName.SUPER_ADMIN, RoleName.ADMIN);
+    private static final String[] STAFF = authorities(RoleName.SUPER_ADMIN, RoleName.ADMIN, RoleName.CLINIC_STAFF);
     private static final String[] CATALOG = {
             "/api/categories/**", "/api/dental-services/**", "/api/locations/**", "/api/resources/**"};
 
@@ -76,6 +77,7 @@ public class WebSecurityConfig {
                         .requestMatchers("/api/users/**", "/api/roles/**", "/api/patients/**", "/api/bookings/**")
                             .hasAnyAuthority(ADMINS)
                         .requestMatchers("/api/appointments/**").hasAnyAuthority(STAFF)
+                        .requestMatchers("/api/my-appointments/**").hasAuthority(RoleName.PATIENT.name())
                         .requestMatchers(HttpMethod.GET, CATALOG).hasAnyAuthority(STAFF)
                         .requestMatchers(CATALOG).hasAnyAuthority(ADMINS)
                         // New endpoints stay closed until they get a rule here
@@ -94,5 +96,9 @@ public class WebSecurityConfig {
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    private static String[] authorities(RoleName... roles) {
+        return Arrays.stream(roles).map(RoleName::name).toArray(String[]::new);
     }
 }

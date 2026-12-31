@@ -2,6 +2,8 @@ package riste.kostadinov.graduation.project.domains;
 
 import org.junit.jupiter.api.Test;
 
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static riste.kostadinov.graduation.project.TestAccounts.user;
 

@@ -14,6 +14,7 @@ import riste.kostadinov.graduation.project.domains.Role;
 import riste.kostadinov.graduation.project.domains.User;
 import riste.kostadinov.graduation.project.domains.dtos.CreateUserRequest;
 import riste.kostadinov.graduation.project.domains.dtos.EditUserRequest;
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
 import riste.kostadinov.graduation.project.exceptions.InvalidRequestException;
 import riste.kostadinov.graduation.project.exceptions.UserAlreadyExistException;
 import riste.kostadinov.graduation.project.exceptions.UserNotFoundException;
@@ -30,7 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 import static riste.kostadinov.graduation.project.TestAccounts.*;
-import static riste.kostadinov.graduation.project.domains.RoleName.*;
+import static riste.kostadinov.graduation.project.domains.enums.RoleName.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -160,11 +161,11 @@ class UserServiceImplTest {
         return user;
     }
 
-    private static CreateUserRequest create(String email, String role, Long clinicId) {
+    private static CreateUserRequest create(String email, RoleName role, Long clinicId) {
         return new CreateUserRequest("F", "L", "name", email, "secret123", List.of(role(role).getId()), clinicId);
     }
 
-    private static EditUserRequest edit(User user, String password, String... roles) {
+    private static EditUserRequest edit(User user, String password, RoleName... roles) {
         return new EditUserRequest("F", "L", user.getUsername(), user.getEmail(), password,
                 Stream.of(roles).map(name -> role(name).getId()).toList(), null);
     }

@@ -8,13 +8,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import riste.kostadinov.graduation.project.domains.Role;
-import riste.kostadinov.graduation.project.domains.RoleName;
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
 import riste.kostadinov.graduation.project.domains.User;
 import riste.kostadinov.graduation.project.domains.dtos.CreateUserRequest;
-import riste.kostadinov.graduation.project.domains.dtos.DoctorDTO;
 import riste.kostadinov.graduation.project.domains.dtos.EditUserRequest;
 import riste.kostadinov.graduation.project.domains.dtos.UserDTO;
-import riste.kostadinov.graduation.project.domains.dtos.projections.DoctorProjection;
 import riste.kostadinov.graduation.project.exceptions.InvalidRequestException;
 import riste.kostadinov.graduation.project.exceptions.UserAlreadyExistException;
 import riste.kostadinov.graduation.project.exceptions.UserNotFoundException;
@@ -33,7 +31,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class UserServiceImpl implements UserService {
     private static final String SUPER_ADMIN_EMAIL = "super@admin.com";
-    private static final Set<String> ADMIN_ROLES = Set.of(RoleName.SUPER_ADMIN, RoleName.ADMIN);
+    private static final Set<RoleName> ADMIN_ROLES = Set.of(RoleName.SUPER_ADMIN, RoleName.ADMIN);
 
     private final RoleService roleService;
     private final ResourceService resourceService;
@@ -132,14 +130,6 @@ public class UserServiceImpl implements UserService {
         log.info("User {} deleted user {}", actor.getId(), id);
     }
 
-    @Override
-    public List<DoctorDTO> findAllDoctors() {
-        return repository.findAllDoctors()
-                .stream()
-                .map(DoctorProjection::toDTO)
-                .toList();
-    }
-
     private Set<Role> findRoles(List<Long> ids) {
         Set<Long> wanted = ids == null ? Set.of() : new HashSet<>(ids);
         Set<Role> roles = new HashSet<>(roleService.findAllByIdIn(List.copyOf(wanted)));
@@ -174,11 +164,11 @@ public class UserServiceImpl implements UserService {
         }
     }
 
-    private static Set<String> adminNames(Set<Role> roles) {
+    private static Set<RoleName> adminNames(Set<Role> roles) {
         return names(roles).stream().filter(ADMIN_ROLES::contains).collect(Collectors.toSet());
     }
 
-    private static Set<String> names(Set<Role> roles) {
+    private static Set<RoleName> names(Set<Role> roles) {
         return roles.stream().map(Role::getName).collect(Collectors.toSet());
     }
 }

@@ -1,6 +1,5 @@
 package riste.kostadinov.graduation.project.domains;
 
-import org.hibernate.annotations.Type;
 import riste.kostadinov.graduation.project.configuration.AppointmentStatusConverter;
 import riste.kostadinov.graduation.project.domains.enums.AppointmentStatus;
 import jakarta.persistence.*;

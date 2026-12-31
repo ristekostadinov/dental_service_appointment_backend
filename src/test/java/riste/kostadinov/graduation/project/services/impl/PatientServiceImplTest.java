@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static riste.kostadinov.graduation.project.TestAccounts.*;
-import static riste.kostadinov.graduation.project.domains.RoleName.*;
+import static riste.kostadinov.graduation.project.domains.enums.RoleName.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -60,6 +60,7 @@ class PatientServiceImplTest {
         assertThrows(UserAlreadyExistException.class, () -> service.save(request("ANA@mail.com", "secret123")));
         assertThrows(InvalidRequestException.class, () -> service.save(request(null, "secret123")));
         assertThrows(InvalidRequestException.class, () -> service.save(request("b@mail.com", " ")));
+        assertThrows(InvalidRequestException.class, () -> service.save(request("b@mail.com", "7-chars")));
         verify(repository, never()).save(any());
     }
 

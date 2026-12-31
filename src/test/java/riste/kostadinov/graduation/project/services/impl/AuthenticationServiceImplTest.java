@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static riste.kostadinov.graduation.project.TestAccounts.user;
-import static riste.kostadinov.graduation.project.domains.RoleName.PATIENT;
+import static riste.kostadinov.graduation.project.domains.enums.RoleName.PATIENT;
 
 @ExtendWith(MockitoExtension.class)
 class AuthenticationServiceImplTest {

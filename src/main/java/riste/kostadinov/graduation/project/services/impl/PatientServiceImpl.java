@@ -8,7 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import riste.kostadinov.graduation.project.domains.Role;
-import riste.kostadinov.graduation.project.domains.RoleName;
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
 import riste.kostadinov.graduation.project.domains.User;
 import riste.kostadinov.graduation.project.domains.dtos.PatientDTO;
 import riste.kostadinov.graduation.project.domains.dtos.PatientRequest;
@@ -27,6 +27,8 @@ import java.util.Set;
 @AllArgsConstructor
 @Slf4j
 public class PatientServiceImpl implements PatientService {
+    private static final int MIN_PASSWORD_LENGTH = 8;
+
     private final UserRepository repository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
@@ -58,6 +60,9 @@ public class PatientServiceImpl implements PatientService {
         String email = User.normalizeEmail(request.email());
         if (StringUtils.isAnyBlank(email, request.password(), request.firstName(), request.lastName())) {
             throw new InvalidRequestException("First name, last name, email and password are required");
+        }
+        if (request.password().length() < MIN_PASSWORD_LENGTH) {
+            throw new InvalidRequestException("The password must have at least " + MIN_PASSWORD_LENGTH + " characters");
         }
         if (repository.findByEmail(email).isPresent()) {
             throw new UserAlreadyExistException("User with email " + email + " already exists");

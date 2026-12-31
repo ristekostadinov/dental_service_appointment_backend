@@ -14,13 +14,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import riste.kostadinov.graduation.project.AbstractIntegrationTest;
-import riste.kostadinov.graduation.project.domains.RoleName;
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
 import riste.kostadinov.graduation.project.domains.User;
 import riste.kostadinov.graduation.project.repositories.AppointmentRepository;
 import riste.kostadinov.graduation.project.repositories.ResourceRepository;
 import riste.kostadinov.graduation.project.repositories.RoleRepository;
 import riste.kostadinov.graduation.project.repositories.UserRepository;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +40,9 @@ class RoleAccessIntegrationTest extends AbstractIntegrationTest {
     // Seeded by the V20 and V22 migrations
     private static final long CLINIC_A = 2;
     private static final long CLINIC_B = 3;
+    private static final ZoneId SKOPJE = ZoneId.of("Europe/Skopje");
+    // Two days ahead, so that every slot is still free and cancellable
+    private static final LocalDate DAY = LocalDate.now(SKOPJE).plusDays(2);
 
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper json;
@@ -74,7 +79,7 @@ class RoleAccessIntegrationTest extends AbstractIntegrationTest {
 
         call(HttpMethod.GET, "/api/public/locations", patient, null).andExpect(status().isOk());
         for (String url : List.of("/api/users", "/api/roles", "/api/patients", "/api/appointments",
-                "/api/bookings", "/api/resources?page=0&size=5", "/api/categories?page=0&size=5", "/api/unknown")) {
+                "/api/bookings", "/api/appointments/all/pat@test.com", "/api/resources?page=0&size=5", "/api/categories?page=0&size=5", "/api/unknown")) {
             call(HttpMethod.GET, url, patient, null).andExpect(status().isForbidden());
         }
     }
@@ -197,6 +202,73 @@ class RoleAccessIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void patientsBookListAndCancelOnlyTheirOwnAppointments() throws Exception {
+        signUpPatient("p@test.com");
+        signUpPatient("q@test.com");
+        String patient = signIn("p@test.com");
+        String other = signIn("q@test.com");
+        var body = ownAppointmentBody();
+
+        call(HttpMethod.GET, freeSlots(), null, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(23)))
+                .andExpect(jsonPath("$[0].fromDateTime").value(DAY + "T09:00:00" + offset()));
+        String created = call(HttpMethod.POST, "/api/my-appointments", patient, body)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String cancel = "/api/my-appointments/" + json.readTree(created).get("id").asLong() + "/cancel";
+        call(HttpMethod.POST, "/api/my-appointments", other, body).andExpect(status().isConflict());
+        call(HttpMethod.GET, freeSlots(), null, null).andExpect(jsonPath("$", hasSize(22)));
+        // Staff can't take the patient's time either
+        var sameTime = Map.of("fromDateTime", DAY + "T12:00:00" + offset(), "toDateTime", DAY + "T13:00:00" + offset(),
+                "patientEmail", "q@test.com", "resourceId", CLINIC_A, "dentalServiceId", 1);
+        call(HttpMethod.POST, "/api/appointments/create", staffA, sameTime).andExpect(status().isConflict());
+
+        call(HttpMethod.GET, "/api/my-appointments", patient, null).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].cancellable").value(true));
+        call(HttpMethod.GET, "/api/my-appointments", other, null).andExpect(jsonPath("$", hasSize(0)));
+        call(HttpMethod.GET, "/api/appointments", staffA, null).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].patientEmail").value("p@test.com"));
+
+        call(HttpMethod.PUT, cancel, other, null).andExpect(status().isNotFound());
+        call(HttpMethod.PUT, cancel, patient, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        call(HttpMethod.GET, "/api/my-appointments", patient, null).andExpect(jsonPath("$", hasSize(0)));
+        call(HttpMethod.GET, freeSlots(), null, null).andExpect(jsonPath("$", hasSize(23)));
+    }
+
+    @Test
+    void onlyPatientsBookForThemselves() throws Exception {
+        call(HttpMethod.POST, "/api/my-appointments", null, ownAppointmentBody()).andExpect(status().isUnauthorized());
+        for (String token : List.of(staffA, admin, superAdmin)) {
+            call(HttpMethod.POST, "/api/my-appointments", token, ownAppointmentBody()).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void onlyOneOfManyPatientsGetsASlotTheyBookAtTheSameMoment() throws Exception {
+        List<String> tokens = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            signUpPatient("race" + i + "@test.com");
+            tokens.add(signIn("race" + i + "@test.com"));
+        }
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(tokens.size())) {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            var answers = tokens.stream().map(token -> pool.submit(() -> {
+                start.await();
+                return call(HttpMethod.POST, "/api/my-appointments", token, ownAppointmentBody())
+                        .andReturn().getResponse().getStatus();
+            })).toList();
+            start.countDown();
+            List<Integer> statuses = new java.util.ArrayList<>();
+            for (var answer : answers) {
+                statuses.add(answer.get());
+            }
+            statuses.sort(null);
+            assertEquals(List.of(201, 409, 409, 409, 409), statuses);
+        }
+    }
+
+    @Test
     void staffReadTheCatalogButOnlyAdminsChangeIt() throws Exception {
         var clinic = Map.of("name", "Test clinic", "address", "x", "description", "x");
         call(HttpMethod.GET, "/api/resources?page=0&size=5", staffA, null).andExpect(status().is2xxSuccessful());
@@ -206,7 +278,7 @@ class RoleAccessIntegrationTest extends AbstractIntegrationTest {
         clinics.deleteById(json.readTree(created).get("id").asLong());
     }
 
-    private String account(String email, String role, Long clinicId) {
+    private String account(String email, RoleName role, Long clinicId) {
         User user = new User();
         user.setFirstName("First");
         user.setLastName("Last");
@@ -240,7 +312,7 @@ class RoleAccessIntegrationTest extends AbstractIntegrationTest {
                 "phoneNumber", "070123456", "insurance", true, "password", PASSWORD);
     }
 
-    private Map<String, Object> userBody(String email, String username, String role, Long clinicId) {
+    private Map<String, Object> userBody(String email, String username, RoleName role, Long clinicId) {
         var body = new java.util.HashMap<String, Object>(Map.of("firstName", "F", "lastName", "L",
                 "username", username, "email", email, "password", PASSWORD,
                 "rolesId", List.of(roles.findByName(role).orElseThrow().getId())));
@@ -251,6 +323,19 @@ class RoleAccessIntegrationTest extends AbstractIntegrationTest {
     private static Map<String, Object> appointmentBody(long clinicId) {
         return Map.of("fromDateTime", "2027-01-11T09:00:00+01:00", "toDateTime", "2027-01-11T09:30:00+01:00",
                 "patientEmail", "p@test.com", "resourceId", clinicId, "dentalServiceId", 1);
+    }
+
+    private static Map<String, Object> ownAppointmentBody() {
+        return Map.of("resourceId", CLINIC_A, "dentalServiceId", 1, "fromDateTime", DAY + "T12:00:00" + offset());
+    }
+
+    private static String freeSlots() {
+        return "/api/public/resources/" + CLINIC_A + "/free-slots?date=" + DAY;
+    }
+
+    /** Skopje's offset from UTC on that day: +01:00 in winter, +02:00 in summer. */
+    private static String offset() {
+        return DAY.atTime(12, 0).atZone(SKOPJE).getOffset().getId();
     }
 
     private ResultActions call(HttpMethod method, String url, String token, Object body) throws Exception {

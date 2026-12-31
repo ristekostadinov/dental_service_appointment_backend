@@ -9,18 +9,23 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.security.access.AccessDeniedException;
+import riste.kostadinov.graduation.project.configuration.AppointmentProperties;
 import riste.kostadinov.graduation.project.domains.Appointment;
 import riste.kostadinov.graduation.project.domains.DentalService;
 import riste.kostadinov.graduation.project.domains.User;
 import riste.kostadinov.graduation.project.domains.dtos.AppointmentRequest;
+import riste.kostadinov.graduation.project.domains.dtos.projections.AppointmentProjection;
 import riste.kostadinov.graduation.project.domains.enums.AppointmentStatus;
 import riste.kostadinov.graduation.project.exceptions.AppointmentNotFoundException;
+import riste.kostadinov.graduation.project.exceptions.ConflictException;
+import riste.kostadinov.graduation.project.exceptions.InvalidRequestException;
 import riste.kostadinov.graduation.project.repositories.AppointmentRepository;
+import riste.kostadinov.graduation.project.repositories.ResourceRepository;
 import riste.kostadinov.graduation.project.services.DentalServiceManager;
 import riste.kostadinov.graduation.project.services.PatientService;
-import riste.kostadinov.graduation.project.services.ResourceService;
 import riste.kostadinov.graduation.project.services.UserService;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -29,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static riste.kostadinov.graduation.project.TestAccounts.*;
-import static riste.kostadinov.graduation.project.domains.RoleName.*;
+import static riste.kostadinov.graduation.project.domains.enums.RoleName.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -40,7 +45,9 @@ class AppointmentServiceImplTest {
     @Mock UserService userService;
     @Mock DentalServiceManager dentalServiceManager;
     @Mock PatientService patientService;
-    @Mock ResourceService resourceService;
+    @Mock ResourceRepository clinics;
+    @Mock AppointmentProperties properties;
+    @Mock Clock clock;
     @InjectMocks AppointmentServiceImpl service;
 
     private final User staff = staffOf(8, 3);
@@ -51,7 +58,7 @@ class AppointmentServiceImplTest {
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
         when(dentalServiceManager.findById(1L)).thenReturn(new DentalService());
         when(patientService.findByEmail("p@test.com")).thenReturn(user(5, PATIENT));
-        when(resourceService.findById(any())).thenAnswer(call -> clinic(call.getArgument(0)));
+        when(clinics.findByIdForUpdate(any())).thenAnswer(call -> Optional.of(clinic(call.getArgument(0))));
         when(repository.findById(10L)).thenReturn(Optional.of(appointmentAt(3)));
     }
 
@@ -62,6 +69,22 @@ class AppointmentServiceImplTest {
         assertEquals(5L, booked.patientId());
         assertEquals(AppointmentStatus.BOOKED, booked.status());
         assertEquals(NINE, booked.fromDateTime());
+    }
+
+    @Test
+    void staffCannotBookATimeThatIsTaken() {
+        when(repository.findBookedOverlapping(3L, NINE, NINE.plusMinutes(30)))
+                .thenReturn(List.of(mock(AppointmentProjection.class)));
+        assertThrows(ConflictException.class, () -> service.save(request(3), staff));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void theEndMustBeAfterTheStart() {
+        for (OffsetDateTime end : new OffsetDateTime[]{null, NINE, NINE.minusMinutes(30)}) {
+            var request = new AppointmentRequest(NINE, end, "p@test.com", 3L, 1L);
+            assertThrows(InvalidRequestException.class, () -> service.save(request, staff));
+        }
     }
 
     @Test

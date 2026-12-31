@@ -1,6 +1,7 @@
 package riste.kostadinov.graduation.project.services.impl;
 
 import riste.kostadinov.graduation.project.domains.Role;
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
 import riste.kostadinov.graduation.project.repositories.RoleRepository;
 import riste.kostadinov.graduation.project.services.RoleService;
 import lombok.AllArgsConstructor;
@@ -15,7 +16,7 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public List<Role> findAll() {
-        return this.repository.findAllByNameNotLike("SUPER_ADMIN");
+        return this.repository.findAllByNameNot(RoleName.SUPER_ADMIN);
     }
 
     @Override
