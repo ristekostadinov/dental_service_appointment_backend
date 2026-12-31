@@ -4,12 +4,11 @@ import riste.kostadinov.graduation.project.domains.dtos.*;
 
 
 public interface AuthenticationService {
-    JwtAuthenticationResponse signUp(SignUpRequest request);
+    /** Public sign-up. Always creates a patient. */
+    JwtAuthenticationResponse signUp(PatientRequest request);
 
+    /** Signs in any account, whatever its role. */
     JwtAuthenticationResponse signIn(SignInRequest request);
-
-    PatientAuthResponse signUpPatient(PatientRequest patientRequest);
-    PatientAuthResponse signInPatient(SignInRequest patientRequest);
 
     Boolean forgot(ForgotRequest request);
 

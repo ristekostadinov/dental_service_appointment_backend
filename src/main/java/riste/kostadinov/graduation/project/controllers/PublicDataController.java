@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import riste.kostadinov.graduation.project.domains.Resource;
 import riste.kostadinov.graduation.project.domains.dtos.*;
+import riste.kostadinov.graduation.project.services.AppointmentService;
 import riste.kostadinov.graduation.project.services.PublicDataService;
 
 import java.time.LocalDate;
@@ -18,6 +19,8 @@ import java.util.NoSuchElementException;
 @AllArgsConstructor
 public class PublicDataController {
     private final PublicDataService publicDataService;
+    private final AppointmentService appointmentService;
+
     @GetMapping("categories/{categoryId}/locations/{locationId}/services")
     public ResponseEntity<List<DentalServiceDTO>> getDentalServices(@PathVariable Long categoryId, @PathVariable Long locationId) {
         try{
@@ -36,6 +39,11 @@ public class PublicDataController {
     @GetMapping("resources/{resourceId}")
     public ResponseEntity<Resource> getResource(@PathVariable Long resourceId) {
         return new ResponseEntity<>(this.publicDataService.getResourceById(resourceId), HttpStatus.OK);
+    }
+
+    @GetMapping("resources/{resourceId}/free-slots")
+    public ResponseEntity<List<FreeSlotDTO>> getFreeSlots(@PathVariable Long resourceId, @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(this.appointmentService.findFreeSlots(resourceId, date));
     }
 
     @GetMapping("/appointments/booked-slots")

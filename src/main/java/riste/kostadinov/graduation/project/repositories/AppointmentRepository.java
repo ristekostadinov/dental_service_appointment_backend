@@ -36,9 +36,38 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     FROM Appointment a
     WHERE a.patient.email = :email
       AND a.status = 'BOOKED'
+      AND (:clinicId IS NULL OR a.resource.id = :clinicId)
     """)
-    List<PatientAppointmentProjection> getBookedAppointmentsByPatient(@Param("email") String email);
+    List<PatientAppointmentProjection> getBookedAppointmentsByPatient(@Param("email") String email,
+                                                                      @Param("clinicId") Long clinicId);
 
+    /** Every clinic's appointments when clinicId is null. */
+    @Query("""
+    SELECT a FROM Appointment a
+    LEFT JOIN FETCH a.patient LEFT JOIN FETCH a.resource LEFT JOIN FETCH a.dentalService
+    WHERE :clinicId IS NULL OR a.resource.id = :clinicId
+    ORDER BY a.fromDateTime
+    """)
+    List<Appointment> findAllByClinic(@Param("clinicId") Long clinicId);
+
+    /** Booked appointments at the clinic that share any time with the given period. */
+    @Query("""
+    SELECT a.id AS id, a.fromDateTime AS fromDateTime, a.toDateTime AS toDateTime
+    FROM Appointment a
+    WHERE a.status = 'BOOKED' AND a.resource.id = :clinicId
+      AND a.fromDateTime < :to AND a.toDateTime > :from
+    """)
+    List<AppointmentProjection> findBookedOverlapping(@Param("clinicId") Long clinicId,
+                                                      @Param("from") OffsetDateTime from,
+                                                      @Param("to") OffsetDateTime to);
+
+    @Query("""
+    SELECT a FROM Appointment a
+    LEFT JOIN FETCH a.resource LEFT JOIN FETCH a.dentalService
+    WHERE a.patient.id = :patientId AND a.status = 'BOOKED'
+    ORDER BY a.fromDateTime
+    """)
+    List<Appointment> findBookedByPatient(@Param("patientId") Long patientId);
 
 
 }

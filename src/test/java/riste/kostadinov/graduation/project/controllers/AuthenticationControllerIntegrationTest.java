@@ -3,7 +3,7 @@ package riste.kostadinov.graduation.project.controllers;
 import riste.kostadinov.graduation.project.AbstractIntegrationTest;
 import riste.kostadinov.graduation.project.domains.User;
 import riste.kostadinov.graduation.project.domains.dtos.SignInRequest;
-import riste.kostadinov.graduation.project.domains.dtos.SignUpRequest;
+import riste.kostadinov.graduation.project.domains.dtos.PatientRequest;
 import riste.kostadinov.graduation.project.repositories.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -54,9 +54,8 @@ public class AuthenticationControllerIntegrationTest extends AbstractIntegration
 
     @Test
     void testSignUpEndpoint() throws Exception {
-        SignUpRequest signUpRequest = new SignUpRequest(
-                "testuser", "testuser", "testuser",
-                "email@email.com", "password"
+        PatientRequest signUpRequest = new PatientRequest(
+                "testuser", "testuser", "email@email.com", "070123456", true, "password"
         );
 
         mockMvc.perform(post("/api/v1/auth/sign_up")

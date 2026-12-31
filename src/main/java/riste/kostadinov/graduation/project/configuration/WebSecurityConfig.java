@@ -1,5 +1,9 @@
 package riste.kostadinov.graduation.project.configuration;
+import riste.kostadinov.graduation.project.domains.enums.RoleName;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import jakarta.servlet.DispatcherType;
 import riste.kostadinov.graduation.project.services.impl.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
@@ -19,12 +23,18 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
 @EnableWebSecurity
 @AllArgsConstructor
 public class WebSecurityConfig {
+
+    private static final String[] ADMINS = authorities(RoleName.SUPER_ADMIN, RoleName.ADMIN);
+    private static final String[] STAFF = authorities(RoleName.SUPER_ADMIN, RoleName.ADMIN, RoleName.CLINIC_STAFF);
+    private static final String[] CATALOG = {
+            "/api/categories/**", "/api/dental-services/**", "/api/locations/**", "/api/resources/**"};
 
     private final UserDetailsServiceImpl userDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -62,8 +72,19 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/public/**").permitAll()
-                        .anyRequest().authenticated()
+                        // Lets the original status through when Spring renders an error page
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/api/users/**", "/api/roles/**", "/api/patients/**", "/api/bookings/**")
+                            .hasAnyAuthority(ADMINS)
+                        .requestMatchers("/api/appointments/**").hasAnyAuthority(STAFF)
+                        .requestMatchers("/api/my-appointments/**").hasAuthority(RoleName.PATIENT.name())
+                        .requestMatchers(HttpMethod.GET, CATALOG).hasAnyAuthority(STAFF)
+                        .requestMatchers(CATALOG).hasAnyAuthority(ADMINS)
+                        // New endpoints stay closed until they get a rule here
+                        .anyRequest().denyAll()
                 )
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .logout(logout-> logout
                         .logoutUrl("/api/v1/auth/logout")
                         .clearAuthentication(true)
@@ -75,5 +96,9 @@ public class WebSecurityConfig {
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    private static String[] authorities(RoleName... roles) {
+        return Arrays.stream(roles).map(RoleName::name).toArray(String[]::new);
     }
 }
